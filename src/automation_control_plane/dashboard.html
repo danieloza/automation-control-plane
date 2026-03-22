@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Automation Control Plane</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #081120;
+      --panel: #101d33;
+      --panel-2: #142540;
+      --border: #223555;
+      --text: #e7eefc;
+      --muted: #8fa3c7;
+      --accent: #5aa7ff;
+      --good: #34d399;
+      --warn: #f59e0b;
+      --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Segoe UI, Arial, sans-serif;
+      background: linear-gradient(180deg, #081120 0%, #0c1730 100%);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: end;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 40px; }
+    p { margin: 0; color: var(--muted); }
+    .auth {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: rgba(16, 29, 51, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    input, textarea, select, button {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 10px 12px;
+      font: inherit;
+    }
+    textarea { width: 100%; min-height: 90px; resize: vertical; }
+    button {
+      background: var(--accent);
+      color: white;
+      cursor: pointer;
+      border: 0;
+      font-weight: 600;
+    }
+    button.secondary { background: #243854; }
+    button.danger { background: #7f1d1d; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+    .card {
+      background: rgba(16, 29, 51, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .span-3 { grid-column: span 3; }
+    .span-4 { grid-column: span 4; }
+    .span-5 { grid-column: span 5; }
+    .span-6 { grid-column: span 6; }
+    .span-7 { grid-column: span 7; }
+    .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+    .metric { font-size: 34px; font-weight: 700; margin-top: 10px; }
+    .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid rgba(143, 163, 199, 0.12); vertical-align: top; }
+    th { color: var(--muted); font-size: 13px; }
+    .badge { display: inline-block; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .approved { background: rgba(52, 211, 153, 0.15); color: var(--good); }
+    .pending_approval { background: rgba(245, 158, 11, 0.15); color: var(--warn); }
+    .denied { background: rgba(248, 113, 113, 0.15); color: var(--bad); }
+    .small { color: var(--muted); font-size: 13px; }
+    .stack { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .stack span { background: #172845; border-radius: 999px; padding: 6px 10px; color: #b7c8e8; font-size: 12px; }
+    .toolbar { display: flex; gap: 8px; margin-top: 12px; }
+    .ok { color: var(--good); }
+    .hidden { display: none; }
+    @media (max-width: 980px) {
+      .span-3, .span-4, .span-5, .span-6, .span-7, .span-8, .span-12 { grid-column: span 12; }
+      .hero { flex-direction: column; align-items: stretch; }
+      .auth { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1>Automation Control Plane</h1>
+        <p>Govern who can run automation workflows, when approvals are required, and how execution is tracked.</p>
+        <div class="stack">
+          <span>FastAPI</span>
+          <span>SQLite</span>
+          <span>Tenant Auth</span>
+          <span>Approval Queue</span>
+          <span>Execution Audit Logs</span>
+        </div>
+      </div>
+      <div class="auth">
+        <input id="apiKey" placeholder="Enter X-API-Key" value="acp-admin-demo">
+        <button id="connectBtn">Connect</button>
+        <button id="demoAgencyBtn" class="secondary">Agency Demo</button>
+        <button id="demoOpsBtn" class="secondary">Ops Demo</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card span-3">
+        <div class="label">Signed In As</div>
+        <div id="userName" class="metric" style="font-size:26px;">Not Connected</div>
+        <div id="userMeta" class="small">Use a demo API key to load tenant-scoped data.</div>
+      </div>
+      <div class="card span-3">
+        <div class="label">Organizations</div>
+        <div id="orgCount" class="metric">0</div>
+      </div>
+      <div class="card span-3">
+        <div class="label">Pending Approvals</div>
+        <div id="approvalCount" class="metric">0</div>
+      </div>
+      <div class="card span-3">
+        <div class="label">Execution Logs</div>
+        <div id="executionCount" class="metric">0</div>
+      </div>
+
+      <div class="card span-7">
+        <div class="label">Execute Workflow</div>
+        <div class="toolbar">
+          <select id="workflowSelect" style="flex:1"></select>
+        </div>
+        <div style="margin-top:12px;">
+          <textarea id="payloadSummary" placeholder="Describe what this workflow should do."></textarea>
+        </div>
+        <div class="toolbar">
+          <button id="executeBtn">Run Workflow</button>
+          <span id="executeResult" class="small"></span>
+        </div>
+      </div>
+
+      <div class="card span-5">
+        <div class="label">Tenant Rules</div>
+        <table>
+          <tr><th>Plan</th><th>Implication</th></tr>
+          <tr><td>starter</td><td class="small">analytics workflows blocked, overages require approval</td></tr>
+          <tr><td>growth</td><td class="small">analytics allowed, overages still gated through approval</td></tr>
+          <tr><td>sensitive</td><td class="small">workflows marked approval-required always queue for manual review</td></tr>
+        </table>
+      </div>
+
+      <div class="card span-6">
+        <div class="label">Workflows</div>
+        <table id="workflowTable">
+          <thead>
+            <tr><th>Name</th><th>Category</th><th>Usage</th><th>Approval</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card span-6">
+        <div class="label">Pending Approvals</div>
+        <table id="approvalTable">
+          <thead>
+            <tr><th>Workflow</th><th>Payload</th><th>Action</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card span-12">
+        <div class="label">Recent Execution Decisions</div>
+        <table id="executionTable">
+          <thead>
+            <tr><th>Request</th><th>Workflow</th><th>Status</th><th>Reason</th><th>Usage</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      apiKey: localStorage.getItem("acp_api_key") || "acp-admin-demo",
+      workflows: []
+    };
+    const el = (id) => document.getElementById(id);
+    el("apiKey").value = state.apiKey;
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": state.apiKey,
+          ...(options.headers || {})
+        }
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({detail: "Request failed"}));
+        throw new Error(detail.detail || "Request failed");
+      }
+      return response.json();
+    }
+
+    function badge(status) {
+      return `<span class="badge ${status}">${status.replaceAll("_", " ")}</span>`;
+    }
+
+    async function loadAll() {
+      try {
+        const [me, orgs, workflows, approvals, executions] = await Promise.all([
+          api("/me"),
+          api("/organizations"),
+          api("/workflows"),
+          api("/approvals"),
+          api("/executions")
+        ]);
+
+        state.workflows = workflows;
+        el("userName").textContent = me.name;
+        el("userMeta").textContent = `${me.role}${me.organization_id ? " · " + me.organization_id : " · global scope"}`;
+        el("orgCount").textContent = orgs.length;
+        el("approvalCount").textContent = approvals.length;
+        el("executionCount").textContent = executions.length;
+
+        el("workflowSelect").innerHTML = workflows
+          .map((item) => `<option value="${item.id}">${item.name} · ${item.organization_id}</option>`)
+          .join("");
+
+        const workflowBody = el("workflowTable").querySelector("tbody");
+        workflowBody.innerHTML = workflows.map((item) => `
+          <tr>
+            <td><strong>${item.name}</strong><div class="small">${item.organization_id}</div></td>
+            <td>${item.category}</td>
+            <td>${item.monthly_usage} / ${item.monthly_limit}</td>
+            <td>${item.approval_required ? "manual" : "auto"}</td>
+          </tr>
+        `).join("");
+
+        const approvalBody = el("approvalTable").querySelector("tbody");
+        approvalBody.innerHTML = approvals.length ? approvals.map((item) => `
+          <tr>
+            <td><strong>${item.workflow_id}</strong><div class="small">${item.actor_id}</div></td>
+            <td>${item.payload_summary}</td>
+            <td>
+              <div class="toolbar">
+                <button onclick="reviewApproval('${item.id}', true)">Approve</button>
+                <button class="danger" onclick="reviewApproval('${item.id}', false)">Reject</button>
+              </div>
+            </td>
+          </tr>
+        `).join("") : `<tr><td colspan="3" class="small ok">No approvals waiting.</td></tr>`;
+
+        const executionBody = el("executionTable").querySelector("tbody");
+        executionBody.innerHTML = executions.length ? executions.map((item) => `
+          <tr>
+            <td>${item.request_id}</td>
+            <td>${item.workflow_id}</td>
+            <td>${badge(item.status)}</td>
+            <td>${item.reason}</td>
+            <td>${item.usage_after_decision}</td>
+          </tr>
+        `).join("") : `<tr><td colspan="5" class="small">No execution decisions yet.</td></tr>`;
+      } catch (error) {
+        el("userName").textContent = "Auth Error";
+        el("userMeta").textContent = error.message;
+      }
+    }
+
+    async function executeWorkflow() {
+      const workflowId = el("workflowSelect").value;
+      const payloadSummary = el("payloadSummary").value.trim();
+      if (!workflowId || !payloadSummary) {
+        el("executeResult").textContent = "Choose a workflow and describe the payload.";
+        return;
+      }
+      try {
+        const result = await api(`/workflows/${workflowId}/execute`, {
+          method: "POST",
+          body: JSON.stringify({ payload_summary: payloadSummary })
+        });
+        el("executeResult").textContent = `${result.status}: ${result.reason}`;
+        el("payloadSummary").value = "";
+        await loadAll();
+      } catch (error) {
+        el("executeResult").textContent = error.message;
+      }
+    }
+
+    async function reviewApproval(id, approve) {
+      try {
+        await api(`/approvals/${id}/decision`, {
+          method: "POST",
+          body: JSON.stringify({ reviewer_id: "dashboard", approve })
+        });
+        await loadAll();
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    window.reviewApproval = reviewApproval;
+
+    el("connectBtn").addEventListener("click", async () => {
+      state.apiKey = el("apiKey").value.trim();
+      localStorage.setItem("acp_api_key", state.apiKey);
+      await loadAll();
+    });
+    el("demoAgencyBtn").addEventListener("click", async () => {
+      state.apiKey = "acp-agency-demo";
+      el("apiKey").value = state.apiKey;
+      localStorage.setItem("acp_api_key", state.apiKey);
+      await loadAll();
+    });
+    el("demoOpsBtn").addEventListener("click", async () => {
+      state.apiKey = "acp-ops-demo";
+      el("apiKey").value = state.apiKey;
+      localStorage.setItem("acp_api_key", state.apiKey);
+      await loadAll();
+    });
+    el("executeBtn").addEventListener("click", executeWorkflow);
+
+    loadAll();
+  </script>
+</body>
+</html>
