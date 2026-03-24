@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 from dataclasses import asdict
 from datetime import datetime
@@ -8,6 +9,13 @@ from typing import Any
 
 from automation_control_plane.models import ApprovalItem, ExecutionDecision, Organization, User, Workflow
 from automation_control_plane.seed_data import SEED_ORGANIZATIONS, SEED_USERS, SEED_WORKFLOWS
+
+
+def default_db_path() -> Path:
+    configured_path = os.environ.get("ACP_DB_PATH")
+    if configured_path:
+        return Path(configured_path).expanduser().resolve()
+    return Path(__file__).resolve().parents[2] / "data" / "control_plane.db"
 
 
 class SQLiteRepository:
@@ -367,5 +375,4 @@ class SQLiteRepository:
             "pending_approvals": pending_approvals,
         }
 
-
-repository = SQLiteRepository(Path(__file__).resolve().parents[2] / "data" / "control_plane.db")
+repository = SQLiteRepository(default_db_path())
