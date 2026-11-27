@@ -6,6 +6,9 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-State-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/index.html)
 
+> [!NOTE]
+> **Archived** early prototype (March 2026), continued in [agent-control-plane](https://github.com/danieloza/agent-control-plane), then [AGIP](https://github.com/danieloza/agentic-governance-intelligence-platform). See the [lineage](https://github.com/danieloza/agentic-governance-intelligence-platform#lineage).
+
 ## Overview
 
 Most automation demos stop at "the workflow runs." Real products need a control plane that decides whether a workflow is allowed, whether it requires human approval, and how the decision should be recorded.
